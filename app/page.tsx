@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
@@ -123,43 +123,36 @@ function mapBuyRow(row: Record<string, unknown>): BuyItem {
 
 export default function Home() {
   const coSupabase = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) &&
+      supabase
   );
 
-  // Đồng hồ thời gian thực (chỉ chạy trên client)
   const [thoiGianThuc, setThoiGianThuc] = useState<Date | null>(null);
-
-  // Quản lý ID khách
   const [userId, setUserId] = useState<string>("");
   const [nhapIdCu, setNhapIdCu] = useState<string>("");
   const [hienFormId, setHienFormId] = useState<boolean>(false);
   const [daCopyId, setDaCopyId] = useState<boolean>(false);
 
-  // Box bên phải: 'ban' | 'mua'
   const [tab, setTab] = useState<"ban" | "mua">("ban");
-
-  // Bộ lọc bảng tin sản phẩm bên trái
   const [tuKhoaLoc, setTuKhoaLoc] = useState<string>("");
   const [boLocBangTin, setBoLocBangTin] = useState<"tat_ca" | "co_gia" | "cua_toi">("tat_ca");
 
-  // Form CẦN BÁN
   const [tenDo, setTenDo] = useState<string>("");
   const [moTa, setMoTa] = useState<string>("");
   const [sdtBan, setSdtBan] = useState<string>("");
   const [anhPreviews, setAnhPreviews] = useState<string[]>([]);
 
-  // Form CẦN MUA
   const [monCanMua, setMonCanMua] = useState<string>("");
   const [nganSach, setNganSach] = useState<string>("");
   const [sdtMua, setSdtMua] = useState<string>("");
 
-  // Kho dữ liệu chung
   const [tatCaDonBan, setTatCaDonBan] = useState<SellItem[]>([]);
   const [tatCaDonMua, setTatCaDonMua] = useState<BuyItem[]>([]);
   const [dangTai, setDangTai] = useState<boolean>(false);
   const [thongBao, setThongBao] = useState<string>("");
 
-  // Cửa bí mật mở bằng khung đồng hồ
   const [hienHopMatKhau, setHienHopMatKhau] = useState<boolean>(false);
   const [pinInput, setPinInput] = useState<string>("");
   const [daXacThucAdmin, setDaXacThucAdmin] = useState<boolean>(false);
@@ -185,10 +178,11 @@ export default function Home() {
   const taiDuLieuChung = useCallback(async () => {
     setDangTai(true);
     try {
-      if (coSupabase) {
+      const client = supabase;
+      if (coSupabase && client) {
         const [{ data: sellData }, { data: buyData }] = await Promise.all([
-          supabase.from("sell_requests").select("*").order("created_at", { ascending: false }),
-          supabase.from("buy_requests").select("*").order("created_at", { ascending: false }),
+          client.from("sell_requests").select("*").order("created_at", { ascending: false }),
+          client.from("buy_requests").select("*").order("created_at", { ascending: false }),
         ]);
 
         const mappedSell = sellData
@@ -281,8 +275,9 @@ export default function Home() {
         thoiGian: now,
       };
 
-      if (coSupabase) {
-        const { error } = await supabase.from("sell_requests").insert({
+      const client = supabase;
+      if (coSupabase && client) {
+        const { error } = await client.from("sell_requests").insert({
           id: donMoi.id,
           user_id: donMoi.userId,
           ten_do: donMoi.tenDo,
@@ -324,8 +319,9 @@ export default function Home() {
         thoiGian: now,
       };
 
-      if (coSupabase) {
-        const { error } = await supabase.from("buy_requests").insert({
+      const client = supabase;
+      if (coSupabase && client) {
+        const { error } = await client.from("buy_requests").insert({
           id: yeuCauMoi.id,
           user_id: yeuCauMoi.userId,
           mon_can_mua: yeuCauMoi.monCanMua,
@@ -408,8 +404,9 @@ export default function Home() {
     const giaSo = Number((giaNhapAdmin[donId] || "").replace(/\D/g, ""));
     if (!giaSo) return alert("Vui lòng nhập số tiền thẩm định!");
 
-    if (coSupabase) {
-      const { error } = await supabase
+    const client = supabase;
+    if (coSupabase && client) {
+      const { error } = await client
         .from("sell_requests")
         .update({ trang_thai: "DaCoGia", gia_tham_dinh: giaSo })
         .eq("id", donId);
@@ -430,8 +427,9 @@ export default function Home() {
     const noiDung = (traLoiMuaAdmin[reqId] || "").trim();
     if (!noiDung) return alert("Vui lòng nhập nội dung phản hồi!");
 
-    if (coSupabase) {
-      const { error } = await supabase
+    const client = supabase;
+    if (coSupabase && client) {
+      const { error } = await client
         .from("buy_requests")
         .update({ trang_thai: "DaTraLoi", admin_tra_loi: noiDung })
         .eq("id", reqId);
@@ -448,7 +446,6 @@ export default function Home() {
     setThongBao(`Đã gửi phản hồi cho yêu cầu ${reqId}`);
   };
 
-  // Bảng tin sản phẩm kiểu chợ đồ cũ (món đã có giá thẩm định + đơn của ID hiện tại nếu lọc)
   const danhSachBangTin = useMemo(() => {
     const daCoGia = tatCaDonBan.filter((d) => d.trangThai === "DaCoGia" && d.giaThamDinh);
     const nguonGoc =
@@ -456,7 +453,11 @@ export default function Home() {
         ? tatCaDonBan.filter((d) => d.userId === userId)
         : boLocBangTin === "co_gia"
         ? [...daCoGia, ...MAU_SAN_PHAM_KHO]
-        : [...daCoGia, ...tatCaDonBan.filter((d) => d.trangThai !== "DaCoGia"), ...MAU_SAN_PHAM_KHO];
+        : [
+            ...daCoGia,
+            ...tatCaDonBan.filter((d) => d.trangThai !== "DaCoGia"),
+            ...MAU_SAN_PHAM_KHO,
+          ];
 
     const uniqueById = Array.from(new Map(nguonGoc.map((item) => [item.id, item])).values());
     const q = tuKhoaLoc.trim().toLowerCase();
@@ -494,7 +495,6 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-slate-100 text-slate-800 py-5 px-4">
       <div className="max-w-6xl mx-auto space-y-5">
-        {/* Header + Đồng hồ chạy giây (bấm vào để mở ô mật khẩu) + Quản lý ID */}
         <header className="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-3.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -511,7 +511,6 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Khung đồng hồ thời gian thực */}
             <button
               type="button"
               onClick={xuLyBamDongHo}
@@ -621,7 +620,6 @@ export default function Home() {
           )}
         </header>
 
-        {/* Kho Data Tổng Hợp chỉ mở khi bấm đồng hồ + nhập đúng mật khẩu */}
         {daXacThucAdmin && (
           <section className="bg-slate-900 text-slate-100 rounded-2xl p-5 shadow-md border border-slate-700 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
@@ -816,9 +814,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Layout chính: Bảng tin sản phẩm bên trái (8 cột) + Box CẦN BÁN / CẦN MUA cố định bên phải (4 cột) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* CỘT TRÁI: Bảng tin sản phẩm kiểu chợ đồ cũ */}
           <main className="lg:col-span-8 space-y-4">
             <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
               <div className="flex flex-col sm:flex-row gap-2.5">
@@ -846,11 +842,11 @@ export default function Home() {
                     onClick={() => setBoLocBangTin("co_gia")}
                     className={`text-xs px-3 py-2 rounded-xl font-semibold cursor-pointer border ${
                       boLocBangTin === "co_gia"
-                        ? "bg-emerald-600 text-white border-emerald-600"
+                        ? "bg-amber-500 text-slate-950 border-amber-500"
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                     }`}
                   >
-                    Đã định giá
+                    Đã có giá
                   </button>
                   <button
                     type="button"
@@ -861,330 +857,285 @@ export default function Home() {
                         : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                     }`}
                   >
-                    Tin của {userId || "tôi"}
+                    Tin của tôi
                   </button>
                 </div>
               </div>
 
-              {danhSachBangTin.length === 0 ? (
-                <div className="py-10 text-center text-sm text-slate-400">
-                  Không tìm thấy sản phẩm phù hợp.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-                  {danhSachBangTin.map((item) => {
-                    const coAnh = item.anhPreviews.length > 0;
-                    const daDuyet = item.trangThai === "DaCoGia" && Boolean(item.giaThamDinh);
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                {danhSachBangTin.length === 0 ? (
+                  <div className="col-span-full text-center py-8 text-sm text-slate-400">
+                    Không tìm thấy sản phẩm phù hợp.
+                  </div>
+                ) : (
+                  danhSachBangTin.map((item) => {
+                    const coGia = item.trangThai === "DaCoGia" && item.giaThamDinh;
                     return (
                       <article
                         key={item.id}
-                        className="rounded-2xl border border-slate-200 bg-white overflow-hidden flex flex-col justify-between hover:border-amber-400 transition"
+                        className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 flex flex-col justify-between gap-3"
                       >
-                        <div>
-                          <div className="h-40 bg-slate-100 relative overflow-hidden">
-                            {coAnh ? (
-                              <img
-                                src={item.anhPreviews[0]}
-                                alt={item.tenDo}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 text-xs px-4 text-center">
-                                <span className="font-mono text-[11px] bg-white px-2.5 py-1 rounded-md border border-slate-200 text-slate-600">
-                                  {item.id}
-                                </span>
-                                <span className="mt-1.5">Hàng kiểm định chất lượng</span>
-                              </div>
-                            )}
-
-                            <span
-                              className={`absolute top-2.5 left-2.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-                                daDuyet
-                                  ? "bg-emerald-600 text-white"
-                                  : "bg-amber-500 text-white"
-                              }`}
-                            >
-                              {daDuyet ? "Đã thẩm định giá" : "Chờ duyệt giá"}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-mono font-semibold text-slate-500">
+                              {item.id} • {item.userId}
                             </span>
+                            <span className="text-slate-400">{item.thoiGian}</span>
                           </div>
 
-                          <div className="p-3.5 space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px] text-slate-400">
-                              <span className="font-mono">{item.id}</span>
-                              <span>{item.thoiGian}</span>
+                          <h2 className="font-bold text-slate-900 text-sm leading-snug">
+                            {item.tenDo}
+                          </h2>
+                          <p className="text-xs text-slate-600 line-clamp-2">{item.moTa}</p>
+
+                          {item.anhPreviews.length > 0 && (
+                            <div className="flex gap-1.5 pt-1">
+                              {item.anhPreviews.map((src, idx) => (
+                                <img
+                                  key={idx}
+                                  src={src}
+                                  alt={item.tenDo}
+                                  className="w-14 h-14 object-cover rounded-lg border border-slate-200"
+                                />
+                              ))}
                             </div>
-
-                            <h2 className="font-bold text-slate-900 text-sm sm:text-base line-clamp-2">
-                              {item.tenDo}
-                            </h2>
-
-                            <p className="text-xs text-slate-600 line-clamp-2">
-                              {item.moTa}
-                            </p>
-                          </div>
+                          )}
                         </div>
 
-                        <div className="px-3.5 pb-3.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                          <div
-                            className={`font-bold text-sm ${
-                              daDuyet ? "text-rose-600" : "text-amber-700 text-xs"
-                            }`}
-                          >
-                            {formatTien(item.giaThamDinh)}
+                        <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] uppercase text-slate-400 font-semibold">
+                              Giá thẩm định
+                            </div>
+                            <div
+                              className={`text-sm font-bold ${
+                                coGia ? "text-emerald-700" : "text-amber-600"
+                              }`}
+                            >
+                              {formatTien(item.giaThamDinh)}
+                            </div>
                           </div>
 
-                          {daDuyet ? (
-                            <a
-                              href={taoLinkZalo(
-                                `Chào bạn, tôi [${userId}] quan tâm sản phẩm "${item.tenDo}" (${item.id}) giá ${formatTien(
-                                  item.giaThamDinh
-                                )}.`
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg transition shrink-0"
-                            >
-                              Liên hệ chốt
-                            </a>
-                          ) : (
-                            <span className="text-[11px] text-slate-400">Đang định giá</span>
-                          )}
+                          <a
+                            href={taoLinkZalo(
+                              `Xin chào, tôi quan tâm tin ${item.id} (${item.tenDo}) từ ID ${userId}.`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-2 rounded-lg transition"
+                          >
+                            Chat Zalo
+                          </a>
                         </div>
                       </article>
                     );
-                  })}
-                </div>
-              )}
+                  })
+                )}
+              </div>
             </section>
 
-            {/* Phản hồi các yêu cầu CẦN MUA của ID hiện tại */}
-            {donMuaCuaKhach.length > 0 && (
-              <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
-                <h3 className="font-bold text-sm sm:text-base text-slate-900">
-                  Yêu cầu CẦN MUA của mã {userId}
-                </h3>
-                <div className="space-y-2.5">
+            <section className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+              <h2 className="text-sm font-bold text-slate-900">
+                Yêu Cầu Cần Mua Của Bạn ({donMuaCuaKhach.length})
+              </h2>
+              {donMuaCuaKhach.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  Bạn chưa gửi yêu cầu Cần Mua nào dưới ID {userId || "..."}.
+                </p>
+              ) : (
+                <div className="space-y-2">
                   {donMuaCuaKhach.map((req) => (
                     <div
                       key={req.id}
-                      className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/40 space-y-1.5"
+                      className="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <span className="text-[11px] font-mono bg-blue-100 text-blue-800 px-2 py-0.5 rounded-md font-semibold">
-                            {req.id}
-                          </span>
-                          <div className="font-bold text-slate-900 text-sm mt-1">
-                            {req.monCanMua}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            Ngân sách: {req.nganSach}
-                          </div>
-                        </div>
-                        <span className="text-xs text-slate-400">{req.thoiGian}</span>
+                      <div className="flex justify-between font-semibold text-slate-800">
+                        <span>
+                          {req.monCanMua} • Ngân sách: {req.nganSach}
+                        </span>
+                        <span className="text-slate-400">{req.thoiGian}</span>
                       </div>
-
-                      {req.trangThai === "DaTraLoi" && req.adminTraLoi ? (
-                        <div className="p-2.5 rounded-lg bg-white border border-blue-200 text-xs space-y-1">
-                          <div className="font-bold text-blue-700">Phản hồi từ hệ thống:</div>
-                          <div className="text-slate-800">{req.adminTraLoi}</div>
-                        </div>
-                      ) : (
-                        <div className="text-xs font-semibold text-blue-700">
-                          Trạng thái: Đang kiểm tra hàng & phản hồi...
-                        </div>
-                      )}
+                      <div className="text-slate-600">
+                        Trạng thái:{" "}
+                        {req.trangThai === "DaTraLoi" ? (
+                          <span className="text-emerald-700 font-semibold">
+                            {req.adminTraLoi || "Đã có phản hồi"}
+                          </span>
+                        ) : (
+                          <span className="text-amber-600 font-semibold">Chờ phản hồi</span>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
-              </section>
-            )}
+              )}
+            </section>
           </main>
 
-          {/* CỘT PHẢI: Box cố định (luôn bám khi cuộn trang) gồm 2 nút CẦN BÁN & CẦN MUA */}
-          <aside className="lg:col-span-4 lg:sticky lg:top-5 space-y-4">
-            <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-4">
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab("ban");
-                    setThongBao("");
-                  }}
-                  className={`p-3.5 rounded-xl font-bold text-left transition cursor-pointer border ${
-                    tab === "ban"
-                      ? "bg-amber-500 text-white border-amber-600 shadow-sm"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-amber-50"
-                  }`}
-                >
-                  <div className="text-sm sm:text-base">CẦN BÁN</div>
-                  <div
-                    className={`text-[11px] mt-0.5 ${
-                      tab === "ban" ? "text-amber-100" : "text-slate-500"
-                    }`}
-                  >
-                    Gửi ảnh định giá
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTab("mua");
-                    setThongBao("");
-                  }}
-                  className={`p-3.5 rounded-xl font-bold text-left transition cursor-pointer border ${
-                    tab === "mua"
-                      ? "bg-blue-600 text-white border-blue-700 shadow-sm"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50"
-                  }`}
-                >
-                  <div className="text-sm sm:text-base">CẦN MUA</div>
-                  <div
-                    className={`text-[11px] mt-0.5 ${
-                      tab === "mua" ? "text-blue-100" : "text-slate-500"
-                    }`}
-                  >
-                    Gửi nhu cầu mua
-                  </div>
-                </button>
-              </div>
-
-              <form onSubmit={xuLyGui} className="space-y-3">
-                {tab === "ban" ? (
-                  <>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Tên món đồ cần bán *
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="VD: Laptop, Điện thoại, Tai nghe..."
-                        value={tenDo}
-                        onChange={(e) => setTenDo(e.target.value)}
-                        className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Mô tả tình trạng
-                      </label>
-                      <textarea
-                        rows={2}
-                        placeholder="Tình trạng máy, pin, lỗi (nếu có)..."
-                        value={moTa}
-                        onChange={(e) => setMoTa(e.target.value)}
-                        className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Ảnh thực tế (tối đa 4 ảnh)
-                      </label>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        onChange={xuLyChonAnh}
-                        className="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 cursor-pointer"
-                      />
-
-                      {anhPreviews.length > 0 && (
-                        <div className="grid grid-cols-4 gap-1.5 mt-2">
-                          {anhPreviews.map((src, idx) => (
-                            <div key={idx} className="relative">
-                              <img
-                                src={src}
-                                alt={`Ảnh ${idx + 1}`}
-                                className="w-full h-14 object-cover rounded-lg border border-slate-200"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => xoaAnhPreview(idx)}
-                                className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center cursor-pointer"
-                              >
-                                ×
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Số điện thoại / Zalo *
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="Nhập SĐT / Zalo nhận báo giá"
-                        value={sdtBan}
-                        onChange={(e) => setSdtBan(e.target.value)}
-                        className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer"
-                    >
-                      Gửi ảnh chờ thẩm định giá
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Món đồ bạn cần tìm mua *
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="VD: SSD NVMe, Laptop cũ, Màn hình..."
-                        value={monCanMua}
-                        onChange={(e) => setMonCanMua(e.target.value)}
-                        className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Ngân sách dự kiến
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="VD: Khoảng 3 triệu hoặc thương lượng"
-                        value={nganSach}
-                        onChange={(e) => setNganSach(e.target.value)}
-                        className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Số điện thoại / Zalo *
-                      </label>
-                      <input
-                        type="tel"
-                        placeholder="Nhập SĐT / Zalo để nhận báo hàng"
-                        value={sdtMua}
-                        onChange={(e) => setSdtMua(e.target.value)}
-                        className="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-sm transition cursor-pointer"
-                    >
-                      Gửi yêu cầu tìm mua
-                    </button>
-                  </>
-                )}
-              </form>
+          <aside className="lg:col-span-4 lg:sticky lg:top-5 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200 space-y-4">
+            <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("ban");
+                  setThongBao("");
+                }}
+                className={`py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+                  tab === "ban"
+                    ? "bg-amber-500 text-slate-950 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Cần Bán / Đổi Đồ
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("mua");
+                  setThongBao("");
+                }}
+                className={`py-2 text-xs font-bold rounded-lg transition cursor-pointer ${
+                  tab === "mua"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Cần Mua Đồ
+              </button>
             </div>
+
+            <form onSubmit={xuLyGui} className="space-y-3">
+              {tab === "ban" ? (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Tên món đồ *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: iPhone 12 128GB, bàn làm việc..."
+                      value={tenDo}
+                      onChange={(e) => setTenDo(e.target.value)}
+                      className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Tình trạng / Mô tả
+                    </label>
+                    <textarea
+                      rows={2}
+                      placeholder="Mô tả độ mới, lỗi nếu có, phụ kiện đi kèm..."
+                      value={moTa}
+                      onChange={(e) => setMoTa(e.target.value)}
+                      className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Số điện thoại / Zalo *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Nhập SĐT hoặc Zalo liên hệ"
+                      value={sdtBan}
+                      onChange={(e) => setSdtBan(e.target.value)}
+                      className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Ảnh món đồ (tối đa 4 ảnh)
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={xuLyChonAnh}
+                      className="block w-full text-xs text-slate-500 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100"
+                    />
+                    {anhPreviews.length > 0 && (
+                      <div className="flex gap-2 mt-2 flex-wrap">
+                        {anhPreviews.map((src, idx) => (
+                          <div key={idx} className="relative">
+                            <img
+                              src={src}
+                              alt={`Xem trước ${idx + 1}`}
+                              className="w-14 h-14 object-cover rounded-lg border border-slate-200"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => xoaAnhPreview(idx)}
+                              className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center cursor-pointer"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm transition cursor-pointer"
+                  >
+                    Gửi Đơn Thẩm Định
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Món đồ cần mua *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: Laptop cũ ~5 triệu, màn hình 24 inch..."
+                      value={monCanMua}
+                      onChange={(e) => setMonCanMua(e.target.value)}
+                      className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Ngân sách dự kiến
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="VD: 3 - 4 triệu hoặc Thương lượng"
+                      value={nganSach}
+                      onChange={(e) => setNganSach(e.target.value)}
+                      className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Số điện thoại / Zalo *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Nhập SĐT hoặc Zalo liên hệ"
+                      value={sdtMua}
+                      onChange={(e) => setSdtMua(e.target.value)}
+                      className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm transition cursor-pointer"
+                  >
+                    Gửi Yêu Cầu Cần Mua
+                  </button>
+                </>
+              )}
+            </form>
           </aside>
         </div>
       </div>
